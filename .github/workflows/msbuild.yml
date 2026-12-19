@@ -46,7 +46,13 @@ jobs:
       - name: Build plugin-sdk
         working-directory: ${{ github.workspace }}\plugin-sdk
         run: |
-          msbuild plugin.sln ^
+          set "PLUGIN_SLN=plugin.sln"
+          if exist plugin.slnx set "PLUGIN_SLN=plugin.slnx"
+          if not exist "%PLUGIN_SLN%" (
+            dir /b
+            exit /b 1
+          )
+          msbuild "%PLUGIN_SLN%" ^
             /p:Configuration=Release ^
             /p:Platform="Mixed Platforms" ^
             /target:plugin_sa ^
@@ -66,9 +72,9 @@ jobs:
 
       - name: Find EarShot.asi
         run: |
-            set "ASI_PATH=%GITHUB_WORKSPACE%\output\asi\EarShot.asi"
-            if not exist "%ASI_PATH%" exit /b 1
-            echo ASI_PATH=%ASI_PATH%>>%GITHUB_ENV%
+          set "ASI_PATH=%GITHUB_WORKSPACE%\output\asi\EarShot.asi"
+          if not exist "%ASI_PATH%" exit /b 1
+          echo ASI_PATH=%ASI_PATH%>>%GITHUB_ENV%
 
       - name: Upload EarShot.asi
         uses: actions/upload-artifact@v4
