@@ -212,8 +212,13 @@ void __fastcall HookedCAEWeaponAudioEntity__WeaponFire(
 		return;
 	}
 
+	CVector camPos = TheCamera.GetGameCamPosition() ? *TheCamera.GetGameCamPosition() : cameraposition;
+	cameraposition = camPos;
+	alListener3f(AL_POSITION, cameraposition.x, cameraposition.y, cameraposition.z);
 	float dist = CVector::Distance(cameraposition, entity->GetPosition());
-	bool farAway = dist >= distanceForDistantGunshot;
+	CPed* localPlayer = FindPlayerPed();
+	bool isLocalPlayer = (localPlayer && entity == localPlayer);
+	bool farAway = !isLocalPlayer && (dist >= distanceForDistantGunshot);
 	bool emptyPlayed = false, dryFirePlayed = false;
 	bool alternatePlayed = false;
 
@@ -2989,7 +2994,7 @@ void __fastcall CAudioEngine__ReportCollision(CAudioEngine* eng, int, CEntity* e
 			auto it = g_Buffers.grenadeBounceBufferPerSurface.find(surfaceType);
 			if (it == g_Buffers.grenadeBounceBufferPerSurface.end() || it->second.empty())
 			{
-				// No buffer for this surface — try "default" as explicit fallback
+				// No buffer for this surface Â— try "default" as explicit fallback
 				it = g_Buffers.grenadeBounceBufferPerSurface.find("default");
 			}
 
