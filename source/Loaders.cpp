@@ -963,7 +963,7 @@ void Loaders::InstallHooks()
 #endif
 
 	//patch::RedirectCall({ 0x504D11, 0x504CD2 }, PlayMinigunBarrelStopSound);
-	patch::RedirectCall(0x72BB37, HookedCAEWeatherAudioEntity__AddAudioEvent);
+	//patch::RedirectCall(0x72BB37, HookedCAEWeatherAudioEntity__AddAudioEvent);
 	patch::RedirectCall(0x504BD4, StopFlamethrowerFireSound);
 	patch::RedirectCall(0x504C4D, StopSpraycanSound);
 	patch::RedirectCall(0x504C71, StopFireExtinguisherSound);
