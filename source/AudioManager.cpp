@@ -563,6 +563,43 @@ std::shared_ptr<SoundInstance> CAudioManager::PlaySource(ALuint buffer, const So
 	// No point in continuing, there's no valid buffers!
 	if (!alIsBuffer(buffer)) return nullptr;
 
+	// Reclaim finished sources immediately so heavy gunfights don't hit OpenAL's source limit
+	for (auto it = audiosplaying.begin(); it != audiosplaying.end(); ) {
+		auto& s = *it;
+		if (!s || s->source == 0) {
+			it = audiosplaying.erase(it);
+			continue;
+		}
+		ALint st = GetSourceState(s->source);
+		if (st == AL_STOPPED || st == -1) {
+			alDeleteSources(1, &s->source);
+			s->source = 0;
+			it = audiosplaying.erase(it);
+			continue;
+		}
+		++it;
+	}
+
+	// If still crowded, evict oldest non-looping transient sound so new gunshots never drop
+	constexpr size_t kSoftSourceCap = 192;
+	while (audiosplaying.size() >= kSoftSourceCap) {
+		auto victim = audiosplaying.end();
+		for (auto it = audiosplaying.begin(); it != audiosplaying.end(); ++it) {
+			auto& s = *it;
+			if (!s || s->isFire || s->bIsMissile || s->isAmbience || s->isChainsawSound || s->minigunBarrelSpin)
+				continue;
+			victim = it;
+			break;
+		}
+		if (victim == audiosplaying.end()) break;
+		if ((*victim)->source != 0) {
+			alSourceStop((*victim)->source);
+			alDeleteSources(1, &(*victim)->source);
+			(*victim)->source = 0;
+		}
+		audiosplaying.erase(victim);
+	}
+
 	ALSourceHandle srcHandle;
 	if (!srcHandle) return nullptr; // failed to create OpenAL source
 
@@ -1715,6 +1752,7 @@ void CAudioManager::UpdateFireSoundCleanup()
 	auto SafeDeleteInstanceSource = [&](std::shared_ptr<SoundInstance> inst) {
 		if (!inst) return;
 		if (inst->source != 0) {
+			alSourceStop(inst->source);
 			alDeleteSources(1, &inst->source);
 			inst->source = 0;
 		}
@@ -1726,6 +1764,7 @@ void CAudioManager::UpdateFireSoundCleanup()
 		inst->isFire = false;
 		inst.reset();
 		};
+	CVector listenerPos = TheCamera.GetGameCamPosition() ? *TheCamera.GetGameCamPosition() : cameraposition;
 	// stop sound for X inactive fire
 	for (int i = 0; i < MAX_NUM_FIRES; i++) {
 		CFire* fire = &gFireManager.m_aFires[i];
@@ -1737,6 +1776,27 @@ void CAudioManager::UpdateFireSoundCleanup()
 			}
 			continue;
 		}
+	}
+	// stop looping non-fire sounds (e.g. AE_FIRE_CAR / AE_FIRE_BIKE) once far from listener
+	float maxNonFireDist = gAttenuationSettings.nonfire.maxDist;
+	if (maxNonFireDist <= 0.0f || maxNonFireDist > 200.0f) {
+		maxNonFireDist = 80.0f;
+	}
+	for (auto it = g_Buffers.nonFireSounds.begin(); it != g_Buffers.nonFireSounds.end(); ) {
+		auto inst = it->second;
+		if (!inst || inst->source == 0) {
+			it = g_Buffers.nonFireSounds.erase(it);
+			continue;
+		}
+		ALfloat sx = 0.0f, sy = 0.0f, sz = 0.0f;
+		alGetSource3f(inst->source, AL_POSITION, &sx, &sy, &sz);
+		float dist = CVector::Distance(listenerPos, CVector(sx, sy, sz));
+		if (dist > maxNonFireDist) {
+			SafeDeleteInstanceSource(inst);
+			it = g_Buffers.nonFireSounds.erase(it);
+			continue;
+		}
+		++it;
 	}
 }
 
