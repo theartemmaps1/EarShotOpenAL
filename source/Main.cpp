@@ -2994,7 +2994,7 @@ void __fastcall CAudioEngine__ReportCollision(CAudioEngine* eng, int, CEntity* e
 			auto it = g_Buffers.grenadeBounceBufferPerSurface.find(surfaceType);
 			if (it == g_Buffers.grenadeBounceBufferPerSurface.end() || it->second.empty())
 			{
-				// No buffer for this surface  try "default" as explicit fallback
+				// No buffer for this surface � try "default" as explicit fallback
 				it = g_Buffers.grenadeBounceBufferPerSurface.find("default");
 			}
 
